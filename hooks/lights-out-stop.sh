@@ -189,6 +189,6 @@ with open(p, "w") as f:
 PY
 
 cat <<EOF
-{"decision":"block","reason":"🌙 lights-out re-arm: $reason. Override has been consumed. Invoke the lights-out skill NOW (Skill: lights-out, args: enforce) to write the handoff and close the session. After the skill completes, your final reply MUST be EXACTLY: I am sorry. I cannot help you during LIGHTS OUT. I'll be glad to continue helping you tomorrow morning."}
+{"decision":"block","reason":"🌙 lights-out re-arm: $reason. Override has been consumed. Invoke the lights-out-enforce skill NOW (Skill: lights-out-enforce, args: enforce) to write the handoff and close the session. After the skill completes, your final reply MUST be EXACTLY: I am sorry. I cannot help you during LIGHTS OUT. I'll be glad to continue helping you tomorrow morning."}
 EOF
 exit 0

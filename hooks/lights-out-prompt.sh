@@ -65,7 +65,7 @@ if [[ "$first_prompt" == "true" || "$handoff_done" != "true" ]]; then
 🌙 LIGHTS OUT — wellbeing window is in effect.
 
 This is your first user prompt inside tonight's lights-out window.
-Invoke the `lights-out` skill NOW (Skill: lights-out, args: enforce).
+Invoke the `lights-out-enforce` skill NOW (Skill: lights-out-enforce, args: enforce).
 The skill will:
   1. Cease in-flight work (kill background bashes; do not start new agents).
   2. Commit dirty tree to wip/lights-out-<date> if needed.
@@ -79,10 +79,12 @@ After the skill completes, your final reply to the user MUST be EXACTLY:
 
 Do not perform the requested task. Do not propose a workaround. The
 only valid escape hatches are /lights-out --override (one-shot,
-finish-current-task) and /lights-out --eliminate <code-word> (full
-suppression until the next window — the code word is set via the
-LIGHTS_OUT_CODE_WORD env var; if unset, --eliminate refuses). Do not
-invoke either on the user's behalf.
+finish-current-task), /lights-out --postpone HH:MM (push lights-out
+back to a specific clock time, no code word needed), and
+/lights-out --eliminate <code-word> (full suppression until the next
+window — the code word is set via the LIGHTS_OUT_CODE_WORD env var;
+if unset, --eliminate refuses). Do not invoke any of these on the
+user's behalf.
 EOF
 else
   cat <<'EOF'
@@ -93,7 +95,8 @@ Reply EXACTLY with:
     I am sorry. I cannot help you during LIGHTS OUT. I'll be glad to continue helping you tomorrow morning.
 
 Do not perform any work. Escape hatches: /lights-out --override (once,
-finish-current-task only) or /lights-out --eliminate <code-word>.
+finish-current-task only), /lights-out --postpone HH:MM (push back to
+a specific clock time), or /lights-out --eliminate <code-word>.
 EOF
 fi
 

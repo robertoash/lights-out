@@ -1,5 +1,5 @@
 ---
-argument-hint: [--override | --eliminate <CODE_WORD> | --status | --reset | --help]
+argument-hint: [--override | --postpone HH:MM | --eliminate <CODE_WORD> | --status | --help]
 ---
 Lights-out wellbeing controls. Args: $ARGUMENTS
 
@@ -87,6 +87,53 @@ Action:
    ```
 5. Reply: "Lights-out eliminated until `<eliminated_until>`. Use it well." Continue with whatever the user asks next.
 
+## `--postpone HH:MM`
+
+Push back tonight's lights-out to a specific local clock time. No code word required — this is the low-friction "I need a bit more time" bypass.
+
+Semantics:
+
+- If lights-out has **not yet triggered** (we're outside the window): suppress enforcement until HH:MM. The hook will fire normally at that time if you're still working.
+- If lights-out is **already in effect**: suppress (eliminate) it until HH:MM.
+
+Both cases collapse to the same operation: set `eliminated_until` to the next occurrence of HH:MM (today if still in the future, otherwise tomorrow at that time).
+
+Action:
+
+1. Parse HH:MM from `$ARGUMENTS`. Validate it matches `^([01]?\d|2[0-3]):[0-5]\d$`. If missing or malformed, reply: "lights-out --postpone requires a HH:MM clock time, e.g. `--postpone 23:30`." and stop.
+2. Compute target timestamp — next occurrence of HH:MM in local time:
+
+   ```bash
+   target_hhmm="<HH:MM from args>"
+   target_today=$(date -d "today $target_hhmm" +%s)
+   now=$(date +%s)
+   if [[ $target_today -gt $now ]]; then
+     postpone_until=$(date -d "today $target_hhmm" -Iseconds)
+   else
+     postpone_until=$(date -d "tomorrow $target_hhmm" -Iseconds)
+   fi
+   ```
+3. Write state (reuses the `eliminated_until` mechanism — same suppression path):
+
+   ```bash
+   state_file="$HOME/.local/state/lights-out/state.json"
+   mkdir -p "$(dirname "$state_file")"
+   python3 - "$state_file" "$postpone_until" <<'PY'
+   import json, sys
+   p, until = sys.argv[1], sys.argv[2]
+   try:
+       with open(p) as f: s = json.load(f)
+   except Exception:
+       s = {}
+   s["eliminated_until"] = until
+   s["override_active"] = False
+   # handoff_done is left alone — if wrap already ran tonight, leave it marked.
+   with open(p, "w") as f:
+       json.dump(s, f, indent=2)
+   PY
+   ```
+4. Reply with a single line: "Lights-out postponed until `<postpone_until>`." Continue with whatever the user asks next.
+
 ## `--status`
 
 Print current lights-out state. Read-only; mutate nothing.
@@ -98,25 +145,6 @@ test -f ~/.local/state/lights-out/state.json && \
 ```
 
 Then summarize in one sentence: when the next window opens, whether override or eliminate is currently active.
-
-## `--reset` (debug only)
-
-Clear `handoff_done`, `override_active`, and `eliminated_until` for tonight. **Only** invoke when the user explicitly asks for a reset — not as a recovery action on your own initiative.
-
-```bash
-state_file="$HOME/.local/state/lights-out/state.json"
-test -f "$state_file" && python3 - "$state_file" <<'PY' || true
-import json, sys
-p = sys.argv[1]
-with open(p) as f: s = json.load(f)
-for k in ("handoff_done", "override_active", "eliminated_until", "override_task_snapshot", "night_id"):
-    s.pop(k, None)
-with open(p, "w") as f:
-    json.dump(s, f, indent=2)
-PY
-```
-
-Reply: "lights-out state reset."
 
 ## `--help`
 
@@ -138,8 +166,11 @@ Subcommand                       What it does
                                  (~tomorrow 22:00 local). Real emergencies only. Requires the
                                  personal code word — Claude will never reveal it; you must
                                  type it. Case-insensitive.
---reset                          Debug only: clear handoff_done / override_active /
-                                 eliminated_until. Use only if state has gotten stuck.
+--postpone HH:MM                 Push lights-out back to a specific local clock time. If the
+                                 window hasn't opened yet, it stays suppressed until HH:MM.
+                                 If it's already in effect, lights-out is eliminated through
+                                 HH:MM. Resolves to today HH:MM if still future, else tomorrow.
+                                 No code word needed.
 
 Background:
   Lights-out window: 22:00–05:00 by default; extended to 00:00–05:00 on Fri/Sat nights and

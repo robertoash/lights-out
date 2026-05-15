@@ -1,7 +1,7 @@
 ---
-name: lights-out
-description: "Wellbeing enforcement: when invoked during the user's lights-out window (default 22:00–05:00, extended 00:00–05:00 on weekends and red-day eves), cease all work, commit/push current state, write a handoff so a fresh agent can resume tomorrow, and refuse further work until morning."
-argument-hint: "[enforce|status|reset]"
+name: lights-out-enforce
+description: "Wellbeing enforcement primitive: when invoked, cease all work, commit/push current state, write a handoff so a fresh agent can resume tomorrow, and refuse further work until morning. Normally invoked by the lights-out hooks, not directly by the user — user-facing controls live in the /lights-out slash command."
+argument-hint: "[enforce|status]"
 allowed-tools:
   - Read
   - Write
@@ -35,7 +35,6 @@ trusts the hook and just executes the wrap-up sequence.
 |---|---|
 | `enforce` (default) | Run the full wrap-up sequence and refuse further work. |
 | `status` | Print current lights-out state JSON (window, override, eliminate, handoff_done). Do not modify anything. |
-| `reset` | Clear `handoff_done` and `override_active` for tonight. For debugging only — do NOT invoke unless the user explicitly asks. |
 
 </subcommands>
 
@@ -192,11 +191,13 @@ detect via step 0 and skip to step 6.
 
 - **Never bypass on your own judgment.** Even if the user's prompt
   looks like a real emergency, the only valid escape hatches are
-  `/lights-out --override` (one-shot, current task only) and
-  `/lights-out --eliminate <code-word>` (full suppression until next
-  window — the code word is read from the `LIGHTS_OUT_CODE_WORD` env
-  var; if unset, `--eliminate` refuses by design). The user must
-  invoke these themselves.
+  `/lights-out --override` (one-shot, current task only),
+  `/lights-out --postpone HH:MM` (push lights-out back to a specific
+  clock time, no code word needed), and `/lights-out --eliminate
+  <code-word>` (full suppression until next window — the code word
+  is read from the `LIGHTS_OUT_CODE_WORD` env var; if unset,
+  `--eliminate` refuses by design). The user must invoke these
+  themselves.
 
 - **Never modify the lights-out hook scripts or state file from this
   skill** beyond the documented Step 5 mutation. The hooks own their
